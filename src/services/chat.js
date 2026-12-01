@@ -62,7 +62,7 @@ export class ChatService {
 
     try {
       const response = await client.messages.create({
-        model: 'claude-4-5-sonnet-20250514',
+        model: 'claude-opus',
         max_tokens: 1024,
         system: QUALIFICATION_PROMPT + (context.customPrompt ? `\n\n${context.customPrompt}` : ''),
         messages,
