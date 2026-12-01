@@ -194,23 +194,18 @@ function scoreQualification(state, config) {
 // ─── Next Question Router ─────────────────────────────────────
 
 function decideNextQuestion(state, config) {
-  // Track which fields we've asked about without getting an answer
-  if (!state.askedButNotAnswered) state.askedButNotAnswered = {};
-  
   for (const field of config.fields) {
     // Skip fields that are already filled
     if (state.data[field] && state.data[field] !== 'exploring') {
       continue;
     }
     
-    // If this is an optional field and we already asked it once, mark it and move on
+    // If this is an optional field and we already asked it once without getting an answer, skip it
     if (config.optionalAfterOnceAsked && config.optionalAfterOnceAsked.includes(field)) {
-      if (state.askedButNotAnswered[field]) {
-        // We asked this before and got no answer - skip it
+      if (state.askedButNotAnswered && state.askedButNotAnswered[field]) {
+        // We asked this before and user didn't provide a valid answer - skip it
         continue;
       }
-      // Mark that we're about to ask this field
-      state.askedButNotAnswered[field] = true;
     }
     
     // Return first missing field
@@ -317,6 +312,10 @@ export class ConversationalChatService {
       const claudeResult = await extractWithClaude(message, currentField, config);
       if (claudeResult) {
         state.data[currentField] = claudeResult;
+      } else if (config.optionalAfterOnceAsked && config.optionalAfterOnceAsked.includes(currentField)) {
+        // Claude also failed to extract from optional field - mark it so we don't ask again
+        if (!state.askedButNotAnswered) state.askedButNotAnswered = {};
+        state.askedButNotAnswered[currentField] = true;
       }
     }
     
