@@ -15,10 +15,5 @@
       "src": "/(.*)",
       "status": 404
     }
-  ],
-  "env": {
-    "ANTHROPIC_API_KEY": "@anthropic_api_key",
-    "NODE_ENV": "production",
-    "LOG_LEVEL": "info"
-  }
+  ]
 }
