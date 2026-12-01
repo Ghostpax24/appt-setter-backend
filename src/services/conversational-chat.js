@@ -8,6 +8,10 @@
  * 3. Done — works for real estate, SaaS, fitness, whatever
  */
 
+import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic();
+
 // ─── Conversation Config (Client-Specific) ────────────────────────
 
 /**
@@ -188,11 +192,62 @@ function scoreQualification(state, config) {
 
 function decideNextQuestion(state, config) {
   for (const field of config.fields) {
-    if (!state.data[field] || state.data[field] === 'exploring') {
-      return field;
+    // Skip fields that are already filled
+    if (state.data[field] && state.data[field] !== 'exploring') {
+      continue;
     }
+    // Return first missing field
+    return field;
   }
   return 'handoff';
+}
+
+/**
+ * Use Claude to understand entity extraction when regex fails
+ * This provides intelligent fallback for complex user responses
+ * @param {string} message - User message
+ * @param {string} currentField - What field we're trying to extract
+ * @param {Object} config - Client config
+ * @returns {Promise<any>} - Extracted value or null if Claude can't understand
+ */
+async function extractWithClaude(message, currentField, config) {
+  try {
+    const prompt = `You are helping to extract information from a customer's message in a real estate chat.
+    
+Current question being asked: ${config.templates[currentField] || currentField}
+User's message: "${message}"
+
+Extract the value for "${currentField}" from the user's message. 
+
+INSTRUCTIONS:
+- For "intent": return "buy", "sell", or "both" (or null if not mentioned)
+- For "location": return location name like "brainerd", "twin-cities", etc (or null)
+- For "budget": return dollar amount as a number like 500000 (or null if no budget mentioned)
+- For "timeline": return one of: "asap", "30-days", "60-days", "90-days", "6-months", "year+" (or null)
+- For "name": return the person's first name (or null)
+- For "phone": return 10-digit phone number (or null)
+- For "email": return email address (or null)
+
+If the user's message doesn't contain the requested information or is off-topic, return null.
+Return ONLY the extracted value or null, nothing else.`;
+
+    const response = await client.messages.create({
+      model: 'claude-3-5-sonnet-20241022',
+      max_tokens: 50,
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    const result = response.content[0].type === 'text' ? response.content[0].text.trim() : null;
+    
+    if (result === 'null' || result === 'None' || result === '') {
+      return null;
+    }
+    
+    return result;
+  } catch (error) {
+    console.error('Claude extraction error:', error);
+    return null;
+  }
 }
 
 // ─── Response Generation ──────────────────────────────────────
@@ -234,14 +289,24 @@ export class ConversationalChatService {
     // Increment message count
     state.messageCount += 1;
     
-    // Extract entities from message
+    // Extract entities from message (regex first)
     const entities = extractEntities(message, config);
     Object.assign(state.data, entities);
+    
+    // If regex didn't extract anything useful, use Claude for the CURRENT field being asked
+    const currentField = decideNextQuestion(state, config);
+    if (currentField !== 'handoff' && !entities[currentField]) {
+      // No regex match for current field - try Claude
+      const claudeResult = await extractWithClaude(message, currentField, config);
+      if (claudeResult) {
+        state.data[currentField] = claudeResult;
+      }
+    }
     
     // Update score
     state.qualifyingScore = scoreQualification(state, config);
     
-    // Decide what to ask next
+    // Decide what to ask next (after Claude might have filled something)
     const nextField = decideNextQuestion(state, config);
     
     // Generate response

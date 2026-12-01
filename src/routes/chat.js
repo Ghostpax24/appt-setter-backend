@@ -2,8 +2,10 @@ import express from 'express';
 import { ChatService } from '../services/chat.js';
 import { ConversationalChatService, LAKESHORE_CONFIG, initState } from '../services/conversational-chat.js';
 import pino from 'pino';
+import Anthropic from '@anthropic-ai/sdk';
 
 const logger = pino();
+const client = new Anthropic();
 export const chatRouter = express.Router();
 
 /**
