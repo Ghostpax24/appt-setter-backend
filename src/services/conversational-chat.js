@@ -1,0 +1,285 @@
+/**
+ * Conversational Bot State Machine - Client Agnostic
+ * Drop-in replacement for static chat service
+ * 
+ * Usage for ANY client:
+ * 1. Create ConversationConfig for your client
+ * 2. Use ConversationalChatService.processMessage(message, state, config)
+ * 3. Done — works for real estate, SaaS, fitness, whatever
+ */
+
+// ─── Conversation Config (Client-Specific) ────────────────────────
+
+/**
+ * Define a new client config like this:
+ * 
+ * const LAKESHORE_CONFIG = {
+ *   name: 'Lakeshore Real Estate',
+ *   fields: ['location', 'budget', 'timeline', 'name', 'phone'],
+ *   scoring: {
+ *     name: 25,
+ *     phone: 25,
+ *     location: 20,
+ *     budget: 20,
+ *     timeline: 10,
+ *   },
+ *   templates: {
+ *     greeting: "Hi! 👋 I'm your AI assistant...",
+ *     location: "Which region of Minnesota?",
+ *     ...
+ *   },
+ *   nplPatterns: {
+ *     location: [
+ *       { pattern: 'brainerd', value: 'brainerd' },
+ *       { pattern: 'minnetonka', value: 'twin-cities' },
+ *     ],
+ *     ...
+ *   },
+ *   hubspot: {
+ *     fieldMap: { name: 'firstname', phone: 'phone', ... },
+ *   },
+ * };
+ */
+
+// ─── Default Lakeshore Config ──────────────────────────────────
+
+export const LAKESHORE_CONFIG = {
+  name: 'Lakeshore Real Estate',
+  
+  fields: ['location', 'budget', 'timeline', 'name', 'phone', 'email'],
+  
+  scoring: {
+    name: 25,
+    phone: 25,
+    location: 20,
+    budget: 20,
+    timeline: 10,
+    email: 10,
+  },
+  
+  handoffThreshold: 80,
+  
+  templates: {
+    greeting: "Hi! 👋 I'm your AI assistant. Let's find your perfect lake home in Minnesota. What are you looking for?",
+    location: "Which part of Minnesota are you drawn to — Brainerd Lakes, Twin Cities area, or somewhere else?",
+    budget: "Perfect! What's your budget range?",
+    timeline: "When are you hoping to buy?",
+    name: "Great! What's your name?",
+    phone: "Best way to reach you?",
+    email: "And an email so I can send you listings?",
+    handoff: "Perfect, {name}! I've got everything I need. Devon will call you within 2 hours. Sound good?",
+  },
+  
+  nplPatterns: {
+    location: [
+      { regex: /brainerd|gull lake/i, value: 'brainerd' },
+      { regex: /minnetonka|wayzata|twin cities/i, value: 'twin-cities' },
+      { regex: /leech lake|walker/i, value: 'other' },
+    ],
+    budget: [
+      { regex: /(\$?\d+)\s*([kK])?/, handler: (match) => {
+        let amount = parseInt(match[1], 10);
+        if (match[2]) amount *= 1000;
+        return { min: Math.round(amount * 0.9), max: Math.round(amount * 1.1) };
+      }},
+    ],
+    timeline: [
+      { regex: /asap|urgent|soon/i, value: 'asap' },
+      { regex: /90|3\s*month/i, value: '90-days' },
+      { regex: /6\s*month/i, value: '6-months' },
+      { regex: /year/i, value: 'year+' },
+    ],
+    phone: [
+      { regex: /(\+?1[-.\s]?)?(\(?\d{3}\)?[-.\s]?)?(\d{3}[-.\s]?)(\d{4})/, 
+        handler: (match) => match[0].replace(/\D/g, '').slice(-10) },
+    ],
+    email: [
+      { regex: /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/, 
+        handler: (match) => match[1] },
+    ],
+  },
+  
+  hubspotFieldMap: {
+    name: 'firstname',
+    phone: 'phone',
+    email: 'email',
+    location: 'custom_location',
+    budget: 'custom_budget',
+    timeline: 'custom_timeline',
+  },
+  
+  slackNotification: true,
+};
+
+// ─── Conversation State ────────────────────────────────────────
+
+export function initState() {
+  return {
+    messageCount: 0,
+    qualifyingScore: 0,
+    conversationPhase: 'discovery', // discovery | qualification | handoff | closed
+    startedAt: Date.now(),
+    data: {},
+  };
+}
+
+// ─── NLP Extraction ───────────────────────────────────────────
+
+function extractEntities(message, config) {
+  const entities = {};
+  
+  for (const [field, patterns] of Object.entries(config.nplPatterns)) {
+    for (const pattern of patterns) {
+      const match = message.match(pattern.regex);
+      if (match) {
+        if (pattern.handler) {
+          entities[field] = pattern.handler(match);
+        } else {
+          entities[field] = pattern.value;
+        }
+        break;
+      }
+    }
+  }
+  
+  return entities;
+}
+
+// ─── Qualification Scoring ────────────────────────────────────
+
+function scoreQualification(state, config) {
+  let score = 0;
+  for (const [field, points] of Object.entries(config.scoring)) {
+    if (state.data[field]) score += points;
+  }
+  return Math.min(100, score);
+}
+
+// ─── Next Question Router ─────────────────────────────────────
+
+function decideNextQuestion(state, config) {
+  for (const field of config.fields) {
+    if (!state.data[field] || state.data[field] === 'exploring') {
+      return field;
+    }
+  }
+  return 'handoff';
+}
+
+// ─── Response Generation ──────────────────────────────────────
+
+function generateResponse(state, nextField, config) {
+  const template = config.templates[nextField];
+  if (!template) return "Tell me more!";
+  
+  // Simple template variable replacement
+  return template.replace(/{(\w+)}/g, (match, key) => state.data[key] || '');
+}
+
+// ─── Main Service ─────────────────────────────────────────────
+
+export class ConversationalChatService {
+  /**
+   * Process a message with conversational state machine
+   * @param {string} message - User input
+   * @param {Object} state - Current conversation state
+   * @param {Object} config - Client config
+   * @returns {Promise<Object>} - {response, updatedState, shouldSync}
+   */
+  static async processMessage(message, state, config) {
+    // Initialize if needed
+    if (!state) state = initState();
+    
+    // Increment message count
+    state.messageCount += 1;
+    
+    // Extract entities from message
+    const entities = extractEntities(message, config);
+    Object.assign(state.data, entities);
+    
+    // Update score
+    state.qualifyingScore = scoreQualification(state, config);
+    
+    // Decide what to ask next
+    const nextField = decideNextQuestion(state, config);
+    
+    // Generate response
+    const response = generateResponse(state, nextField, config);
+    
+    // Check if should sync to HubSpot
+    const shouldSync = this._shouldSyncToHubSpot(state, config);
+    
+    // Update phase
+    if (nextField === 'handoff') {
+      state.conversationPhase = 'handoff';
+    } else if (state.qualifyingScore >= 50) {
+      state.conversationPhase = 'qualification';
+    }
+    
+    return {
+      response,
+      updatedState: state,
+      shouldSync,
+      nextField,
+      qualifyingScore: state.qualifyingScore,
+    };
+  }
+  
+  /**
+   * Check if we have enough data for HubSpot sync
+   * @private
+   */
+  static _shouldSyncToHubSpot(state, config) {
+    const hasName = state.data.name && state.data.name.length > 1;
+    const hasContact = state.data.phone || state.data.email;
+    const requiredFields = ['name', 'location', 'budget'];
+    const hasRequired = requiredFields.every(f => state.data[f]);
+    
+    return hasName && hasContact && hasRequired;
+  }
+  
+  /**
+   * Build HubSpot contact payload from state
+   * @param {Object} state - Conversation state
+   * @param {Object} config - Client config
+   * @returns {Object} - HubSpot-ready payload
+   */
+  static buildHubSpotPayload(state, config) {
+    const payload = {};
+    
+    // Map state fields to HubSpot fields
+    for (const [stateField, hubspotField] of Object.entries(config.hubspotFieldMap)) {
+      if (state.data[stateField]) {
+        payload[hubspotField] = state.data[stateField];
+      }
+    }
+    
+    // Add metadata
+    payload.lifecyclestage = 'subscriber';
+    payload.hs_lead_status = 'NEW';
+    payload.source = `${config.name.toLowerCase().replace(/\s/g, '_')}_chat_widget`;
+    
+    return payload;
+  }
+  
+  /**
+   * Generate Slack notification for new qualified lead
+   * @param {Object} state - Conversation state
+   * @param {Object} config - Client config
+   * @returns {Object} - Slack message payload
+   */
+  static generateSlackNotification(state, config) {
+    return {
+      text: `🔥 New Lead: ${state.data.name}`,
+      blocks: [
+        {
+          type: 'section',
+          text: {
+            type: 'mrkdwn',
+            text: `*New Lead for ${config.name}*\n\n*${state.data.name}*\n📱 ${state.data.phone}\n📧 ${state.data.email || 'pending'}\n\n🎯 ${state.data.location || 'TBD'} • $${state.data.budget?.max?.toLocaleString() || 'TBD'} • ${state.data.timeline || 'TBD'}`,
+          },
+        },
+      ],
+    };
+  }
+}
