@@ -194,23 +194,23 @@ function scoreQualification(state, config) {
 // ─── Next Question Router ─────────────────────────────────────
 
 function decideNextQuestion(state, config) {
+  // Track which fields we've asked about without getting an answer
+  if (!state.askedButNotAnswered) state.askedButNotAnswered = {};
+  
   for (const field of config.fields) {
     // Skip fields that are already filled
     if (state.data[field] && state.data[field] !== 'exploring') {
       continue;
     }
     
-    // Check if this is an optional field that was already asked
+    // If this is an optional field and we already asked it once, mark it and move on
     if (config.optionalAfterOnceAsked && config.optionalAfterOnceAsked.includes(field)) {
-      // Count how many times we've asked for this field
-      const fieldAskedCount = (state.fieldAskedCount && state.fieldAskedCount[field]) || 0;
-      if (fieldAskedCount >= 1) {
-        // Skip optional fields that were already asked once without answer
+      if (state.askedButNotAnswered[field]) {
+        // We asked this before and got no answer - skip it
         continue;
       }
-      // Track that we're asking for this field
-      if (!state.fieldAskedCount) state.fieldAskedCount = {};
-      state.fieldAskedCount[field] = (state.fieldAskedCount[field] || 0) + 1;
+      // Mark that we're about to ask this field
+      state.askedButNotAnswered[field] = true;
     }
     
     // Return first missing field
