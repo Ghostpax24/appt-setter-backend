@@ -46,9 +46,10 @@
 export const LAKESHORE_CONFIG = {
   name: 'Lakeshore Real Estate',
   
-  fields: ['location', 'budget', 'timeline', 'name', 'phone', 'email'],
+  fields: ['intent', 'location', 'budget', 'timeline', 'name', 'phone', 'email'],
   
   scoring: {
+    intent: 10,
     name: 25,
     phone: 25,
     location: 20,
@@ -61,9 +62,12 @@ export const LAKESHORE_CONFIG = {
   
   templates: {
     greeting: "Hi! 👋 I'm your AI assistant. Let's find your perfect lake home in Minnesota. What are you looking for?",
+    intent: "Are you looking to buy a lake home, sell one, or both?",
     location: "Which part of Minnesota are you drawn to — Brainerd Lakes, Twin Cities area, or somewhere else?",
     budget: "Perfect! What's your budget range?",
-    timeline: "When are you hoping to buy?",
+    timeline_buy: "When are you hoping to buy?",
+    timeline_sell: "When are you hoping to sell?",
+    timeline: "When are you hoping to close?",
     name: "Great! What's your name?",
     phone: "Best way to reach you?",
     email: "And an email so I can send you listings?",
@@ -71,6 +75,11 @@ export const LAKESHORE_CONFIG = {
   },
   
   nplPatterns: {
+    intent: [
+      { regex: /sell|selling|list|listing|want to sell/i, value: 'sell' },
+      { regex: /buy|buying|purchase|looking for|lake home/i, value: 'buy' },
+      { regex: /both/i, value: 'both' },
+    ],
     name: [
       { regex: /(?:my name is|i'm|im|call me|this is)\s+([A-Za-z\s]{2,})(?:\.|,|$)/i, 
         handler: (match) => match[1].trim().split(/\s+/)[0] },
@@ -136,16 +145,26 @@ export function initState() {
 function extractEntities(message, config) {
   const entities = {};
   
+  // Validate message
+  if (!message || typeof message !== 'string') {
+    return entities;
+  }
+  
   for (const [field, patterns] of Object.entries(config.nplPatterns)) {
     for (const pattern of patterns) {
-      const match = message.match(pattern.regex);
-      if (match) {
-        if (pattern.handler) {
-          entities[field] = pattern.handler(match);
-        } else {
-          entities[field] = pattern.value;
+      try {
+        const match = message.match(pattern.regex);
+        if (match) {
+          if (pattern.handler) {
+            entities[field] = pattern.handler(match);
+          } else {
+            entities[field] = pattern.value;
+          }
+          break;
         }
-        break;
+      } catch (e) {
+        // Skip invalid patterns
+        console.warn(`NLP pattern error for ${field}:`, e.message);
       }
     }
   }
@@ -177,7 +196,19 @@ function decideNextQuestion(state, config) {
 // ─── Response Generation ──────────────────────────────────────
 
 function generateResponse(state, nextField, config) {
-  const template = config.templates[nextField];
+  // Handle conditional templates based on intent
+  let templateKey = nextField;
+  
+  if (nextField === 'timeline' && state.data.intent) {
+    // Use intent-specific timeline template
+    templateKey = `timeline_${state.data.intent}`;
+    // Fall back to generic timeline if specific one doesn't exist
+    if (!config.templates[templateKey]) {
+      templateKey = 'timeline';
+    }
+  }
+  
+  const template = config.templates[templateKey];
   if (!template) return "Tell me more!";
   
   // Simple template variable replacement
