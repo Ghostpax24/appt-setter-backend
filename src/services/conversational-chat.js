@@ -50,34 +50,25 @@ const client = new Anthropic();
 export const LAKESHORE_CONFIG = {
   name: 'Lakeshore Real Estate',
   
-  // Optional fields that can be skipped after one attempt
-  optionalAfterOnceAsked: ['location', 'budget', 'timeline', 'name', 'phone', 'email'],
+  // SIMPLE: Only collect what matters - intent, name, phone
+  // Everything else is optional/skipped
+  optionalAfterOnceAsked: ['location', 'budget', 'timeline', 'email'],
   
-  fields: ['intent', 'location', 'budget', 'timeline', 'name', 'phone', 'email'],
+  fields: ['intent', 'name', 'phone'],
   
   scoring: {
     intent: 10,
-    name: 25,
-    phone: 25,
-    location: 20,
-    budget: 20,
-    timeline: 10,
-    email: 10,
+    name: 45,
+    phone: 45,
   },
   
-  handoffThreshold: 80,
+  handoffThreshold: 60,
   
   templates: {
-    greeting: "Hi! 👋 I'm your AI assistant. Let's find your perfect lake home in Minnesota. What are you looking for?",
-    intent: "Are you looking to buy a lake home, sell one, or both?",
-    location: "Which part of Minnesota are you drawn to — Brainerd Lakes, Twin Cities area, or somewhere else?",
-    budget: "Perfect! What's your budget range?",
-    timeline_buy: "When are you hoping to buy?",
-    timeline_sell: "When are you hoping to sell?",
-    timeline: "When are you hoping to close?",
-    name: "Great! What's your name?",
-    phone: "Best way to reach you?",
-    email: "And an email so I can send you listings?",
+    greeting: "Hi! 👋 I'm your AI assistant. Let's find your perfect lake home in Minnesota. Are you looking to buy or sell?",
+    intent: "Are you looking to buy a lake home or sell one?",
+    name: "What's your name?",
+    phone: "What's the best number to reach you?",
     handoff: "Perfect, {name}! I've got everything I need. Devon will call you within 2 hours. Sound good?",
   },
   
@@ -95,26 +86,9 @@ export const LAKESHORE_CONFIG = {
       { regex: /^([A-Za-z]{4,})$/i,
         handler: (match) => match[1] },
     ],
-    location: [
-      { regex: /brainerd|gull lake/i, value: 'brainerd' },
-      { regex: /minnetonka|wayzata|twin cities/i, value: 'twin-cities' },
-      { regex: /leech lake|walker/i, value: 'other' },
-    ],
-    budget: [
-      { regex: /(\$?\d+)\s*([kK])?/, handler: (match) => {
-        let amount = parseInt(match[1], 10);
-        if (match[2]) amount *= 1000;
-        return { min: Math.round(amount * 0.9), max: Math.round(amount * 1.1) };
-      }},
-    ],
-    timeline: [
-      { regex: /asap|urgent|soon|immediately|now/i, value: 'asap' },
-      { regex: /30|within\s*30|30\s*days?/i, value: '30-days' },
-      { regex: /60|within\s*60|60\s*days?/i, value: '60-days' },
-      { regex: /90|3\s*month|within\s*90|90\s*days?/i, value: '90-days' },
-      { regex: /6\s*month|within\s*6/i, value: '6-months' },
-      { regex: /year|within\s*year/i, value: 'year+' },
-    ],
+    location: [],
+    budget: [],
+    timeline: [],
     phone: [
       { regex: /(\+?1[-.\s]?)?(\(?\d{3}\)?[-.\s]?)?(\d{3}[-.\s]?)(\d{4})/, 
         handler: (match) => match[0].replace(/\D/g, '').slice(-10) },
