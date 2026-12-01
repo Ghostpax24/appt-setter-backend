@@ -47,7 +47,7 @@ const client = new Anthropic();
 
 // ─── Default Lakeshore Config ──────────────────────────────────
 
-export const LAKESHORE_CONFIG = {
+console.log("NEW VERSION DEPLOYED"); export const LAKESHORE_CONFIG = {
   name: 'Lakeshore Real Estate',
   
   // SIMPLE: Only collect what matters - intent, name, phone
