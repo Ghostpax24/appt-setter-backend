@@ -81,10 +81,8 @@ console.log("NEW VERSION DEPLOYED"); export const LAKESHORE_CONFIG = {
     name: [
       { regex: /(?:my name is|i'm|im|call me|this is)\s+([A-Za-z\s]{2,})(?:\.|,|$)/i, 
         handler: (match) => match[1].trim().split(/\s+/)[0] },
-      { regex: /^([A-Za-z]{3,})\s+([A-Za-z]{3,})$/, 
-        handler: (match) => match[1] },
-      { regex: /^([A-Za-z]{4,})$/i,
-        handler: (match) => match[1] },
+      { regex: /(?:it's|its|name is)\s+([A-Za-z\s]{2,})/i,
+        handler: (match) => match[1].trim().split(/\s+/)[0] },
     ],
     location: [],
     budget: [],
@@ -210,7 +208,7 @@ INSTRUCTIONS:
 - For "location": return location name like "brainerd", "twin-cities", etc (or null)
 - For "budget": return dollar amount as a number like 500000 (or null if no budget mentioned)
 - For "timeline": return one of: "asap", "30-days", "60-days", "90-days", "6-months", "year+" (or null)
-- For "name": return the person's first name (or null)
+|- For "name": return ONLY a person's actual first name if clearly provided. Never return verbs or action words. (or null)
 - For "phone": return 10-digit phone number (or null)
 - For "email": return email address (or null)
 
