@@ -50,6 +50,9 @@ const client = new Anthropic();
 export const LAKESHORE_CONFIG = {
   name: 'Lakeshore Real Estate',
   
+  // Optional fields that can be skipped after one attempt
+  optionalAfterOnceAsked: ['budget', 'timeline', 'email'],
+  
   fields: ['intent', 'location', 'budget', 'timeline', 'name', 'phone', 'email'],
   
   scoring: {
@@ -196,6 +199,20 @@ function decideNextQuestion(state, config) {
     if (state.data[field] && state.data[field] !== 'exploring') {
       continue;
     }
+    
+    // Check if this is an optional field that was already asked
+    if (config.optionalAfterOnceAsked && config.optionalAfterOnceAsked.includes(field)) {
+      // Count how many times we've asked for this field
+      const fieldAskedCount = (state.fieldAskedCount && state.fieldAskedCount[field]) || 0;
+      if (fieldAskedCount >= 1) {
+        // Skip optional fields that were already asked once without answer
+        continue;
+      }
+      // Track that we're asking for this field
+      if (!state.fieldAskedCount) state.fieldAskedCount = {};
+      state.fieldAskedCount[field] = (state.fieldAskedCount[field] || 0) + 1;
+    }
+    
     // Return first missing field
     return field;
   }
