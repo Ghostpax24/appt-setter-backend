@@ -86,7 +86,7 @@ console.log("NEW VERSION DEPLOYED"); export const LAKESHORE_CONFIG = {
         handler: (match) => match[1].trim().split(/\s+/)[0] },
       { regex: /(?:it's|its|name is)\s+([A-Za-z\s]{2,})/i,
         handler: (match) => match[1].trim().split(/\s+/)[0] },
-      { regex: /^([A-Z][a-z]+)\s+(?:[A-Z][a-z]+)?$/,
+      { regex: /^([A-Z][a-z]+)(?:\s+[A-Z][a-z]+)?$/,
         handler: (match) => match[1] },
     ],
     location: [],
