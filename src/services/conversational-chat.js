@@ -101,10 +101,12 @@ export const LAKESHORE_CONFIG = {
       }},
     ],
     timeline: [
-      { regex: /asap|urgent|soon/i, value: 'asap' },
-      { regex: /90|3\s*month/i, value: '90-days' },
-      { regex: /6\s*month/i, value: '6-months' },
-      { regex: /year/i, value: 'year+' },
+      { regex: /asap|urgent|soon|immediately|now/i, value: 'asap' },
+      { regex: /30|within\s*30|30\s*days?/i, value: '30-days' },
+      { regex: /60|within\s*60|60\s*days?/i, value: '60-days' },
+      { regex: /90|3\s*month|within\s*90|90\s*days?/i, value: '90-days' },
+      { regex: /6\s*month|within\s*6/i, value: '6-months' },
+      { regex: /year|within\s*year/i, value: 'year+' },
     ],
     phone: [
       { regex: /(\+?1[-.\s]?)?(\(?\d{3}\)?[-.\s]?)?(\d{3}[-.\s]?)(\d{4})/, 
