@@ -51,7 +51,7 @@ export const LAKESHORE_CONFIG = {
   name: 'Lakeshore Real Estate',
   
   // Optional fields that can be skipped after one attempt
-  optionalAfterOnceAsked: ['budget', 'timeline', 'email'],
+  optionalAfterOnceAsked: ['location', 'budget', 'timeline', 'email'],
   
   fields: ['intent', 'location', 'budget', 'timeline', 'name', 'phone', 'email'],
   
