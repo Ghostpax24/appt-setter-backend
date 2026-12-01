@@ -336,6 +336,7 @@ export class ConversationalChatService {
     
     // Check if should sync to HubSpot
     const shouldSync = this._shouldSyncToHubSpot(state, config);
+    const hubspotPayload = shouldSync ? this.buildHubSpotPayload(state, config) : null;
     
     // Update phase
     if (nextField === 'handoff') {
@@ -348,6 +349,7 @@ export class ConversationalChatService {
       response,
       updatedState: state,
       shouldSync,
+      hubspotPayload,
       nextField,
       qualifyingScore: state.qualifyingScore,
     };
