@@ -64,12 +64,15 @@ console.log("NEW VERSION DEPLOYED"); export const LAKESHORE_CONFIG = {
   
   handoffThreshold: 60,
   
+  calBookingLink: 'https://cal.com/mnlakehomes-j3vork/15min',
+  calApiKey: 'cal_live_512d26a62cc46746cb2eb0b4d1cd014e',
+  
   templates: {
     greeting: "Hi! 👋 I'm your AI assistant. Let's find your perfect lake home in Minnesota. Are you looking to buy or sell?",
     intent: "Are you looking to buy a lake home or sell one?",
     name: "What's your name?",
     phone: "What's the best number to reach you?",
-    handoff: "Perfect, {name}! I've got everything I need. Devon will call you within 2 hours. Sound good?",
+    handoff: "Perfect, {name}! 🎉 Ready to find your lake home?\n\n📅 Schedule a time with Devon:\n{bookingLink}\n\nYou'll get instant confirmation and calendar invite. Looking forward to it!",
   },
   
   nplPatterns: {
@@ -253,7 +256,10 @@ function generateResponse(state, nextField, config) {
   if (!template) return "Tell me more!";
   
   // Simple template variable replacement
-  return template.replace(/{(\w+)}/g, (match, key) => state.data[key] || '');
+  return template.replace(/{(\w+)}/g, (match, key) => {
+    if (key === 'bookingLink') return config.calBookingLink || '';
+    return state.data[key] || '';
+  });
 }
 
 // ─── Main Service ─────────────────────────────────────────────
