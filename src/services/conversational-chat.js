@@ -313,9 +313,15 @@ export class ConversationalChatService {
       if (claudeResult) {
         state.data[currentField] = claudeResult;
       } else if (config.optionalAfterOnceAsked && config.optionalAfterOnceAsked.includes(currentField)) {
-        // Claude also failed to extract from optional field - mark it so we don't ask again
-        if (!state.askedButNotAnswered) state.askedButNotAnswered = {};
-        state.askedButNotAnswered[currentField] = true;
+        // Track how many times we've asked for this optional field without success
+        if (!state.fieldAskedCount) state.fieldAskedCount = {};
+        state.fieldAskedCount[currentField] = (state.fieldAskedCount[currentField] || 0) + 1;
+        
+        // After asking twice without an answer, mark it as asked and skip next time
+        if (state.fieldAskedCount[currentField] >= 2) {
+          if (!state.askedButNotAnswered) state.askedButNotAnswered = {};
+          state.askedButNotAnswered[currentField] = true;
+        }
       }
     }
     
