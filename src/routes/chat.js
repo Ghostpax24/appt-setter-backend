@@ -79,7 +79,11 @@ chatRouter.post('/', async (req, res, next) => {
     // ─── MODE 2: Conversational state machine (NEW) ────────────
     
     // Select config
-    const config = this._getClientConfig(clientConfig);
+    const clientConfigs = {
+      lakeshore: LAKESHORE_CONFIG,
+      // Add more clients here
+    };
+    const config = clientConfigs[clientConfig];
     if (!config) {
       return res.status(400).json({
         error: `Unknown client config: ${clientConfig}`,
@@ -138,20 +142,5 @@ chatRouter.get('/health', (req, res) => {
     requestId: req.id,
   });
 });
-
-/**
- * Get client config by name
- * @private
- */
-chatRouter._getClientConfig = function (clientName) {
-  const configs = {
-    lakeshore: LAKESHORE_CONFIG,
-    // Add more clients here as needed
-    // saas: SAAS_CONFIG,
-    // fitness: FITNESS_CONFIG,
-  };
-  
-  return configs[clientName];
-};
 
 export default chatRouter;

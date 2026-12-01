@@ -71,6 +71,14 @@ export const LAKESHORE_CONFIG = {
   },
   
   nplPatterns: {
+    name: [
+      { regex: /(?:my name is|i'm|im|call me|this is)\s+([A-Za-z\s]{2,})(?:\.|,|$)/i, 
+        handler: (match) => match[1].trim().split(/\s+/)[0] },
+      { regex: /^([A-Za-z]{2,})\s+([A-Za-z]{2,})$/, 
+        handler: (match) => match[1] },
+      { regex: /^([A-Za-z]{2,})$/i,
+        handler: (match) => match[1] },
+    ],
     location: [
       { regex: /brainerd|gull lake/i, value: 'brainerd' },
       { regex: /minnetonka|wayzata|twin cities/i, value: 'twin-cities' },
