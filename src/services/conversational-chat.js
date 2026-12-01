@@ -83,9 +83,9 @@ export const LAKESHORE_CONFIG = {
     name: [
       { regex: /(?:my name is|i'm|im|call me|this is)\s+([A-Za-z\s]{2,})(?:\.|,|$)/i, 
         handler: (match) => match[1].trim().split(/\s+/)[0] },
-      { regex: /^([A-Za-z]{2,})\s+([A-Za-z]{2,})$/, 
+      { regex: /^([A-Za-z]{3,})\s+([A-Za-z]{3,})$/, 
         handler: (match) => match[1] },
-      { regex: /^([A-Za-z]{2,})$/i,
+      { regex: /^([A-Za-z]{4,})$/i,
         handler: (match) => match[1] },
     ],
     location: [
